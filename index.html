@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a120b">
+<meta name="mobile-web-app-capable" content="yes">
+
+<title>Radio</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+*{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+
+html, body{
+  margin:0;
+  width:100%;
+  height:100%;
+  height:100dvh;
+  overflow:hidden;
+  font-family:system-ui,sans-serif;
+  background:#1a120b;
+  color:#f5efe6;
+  touch-action:manipulation;
+  overscroll-behavior:none;
+}
+
+.radio-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100vw;
+  height:100dvh;
+  overflow:hidden;
+  padding:12px;
+}
+
+:root{
+  --radio-scale:1;
+}
+
+.radio{
+  position:relative;
+  width:min(1200px,97vw);
+  padding:46px;
+  border-radius:40px;
+  background:linear-gradient(180deg,#4b2e1a,#2f1a0e);
+  border:6px solid #2a160a;
+  box-shadow:
+    inset 0 0 0 3px #8b5a2b,
+    0 40px 80px rgba(0,0,0,.7);
+  transform:scale(var(--radio-scale));
+  transform-origin:center center;
+}
+
+.radio::after,
+.radio::before{
+  content:"";
+  position:absolute;
+  bottom:-18px;
+  width:36px;
+  height:18px;
+  border-radius:50%;
+  background:#3b2413;
+}
+
+.radio::before{left:40px;}
+.radio::after{right:40px;}
+
+.display{
+  background:#020800;
+  border-radius:22px;
+  padding:26px;
+  font-size:46px;
+  line-height:1;
+  height:calc(46px + 26px * 2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  margin-bottom:34px;
+  border:3px solid #8b5a2b;
+  font-family:"Courier New",monospace;
+  letter-spacing:2px;
+}
+
+.display.on{
+  color:var(--led,#00ccff);
+  text-shadow:
+    0 0 10px var(--led,#00ccff),
+    0 0 20px var(--led,#00ccff),
+    0 0 32px rgba(0,204,255,.55);
+  animation:ledPulse 2.6s ease-in-out infinite;
+}
+
+.display.off{
+  color:#707070;
+}
+
+.display.poweroff{
+  color:#d8d8d8;
+}
+
+@keyframes ledPulse{
+  0%,100%{filter:brightness(1.05);}
+  50%{filter:brightness(1.25);}
+}
+
+.buttons{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:30px;
+}
+
+button{
+  font-size:44px;
+  padding:40px 0;
+  border-radius:28px;
+  border:3px solid #8b5a2b;
+  background:linear-gradient(180deg,#c77c3c,#8b5a2b);
+  color:#f5efe6;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+
+button:active{
+  transform:scale(.98);
+}
+
+button.active{
+  background:linear-gradient(180deg,#ffd966,#b38f1d);
+  color:#120a05;
+}
+
+.center-row{
+  margin-top:40px;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  gap:28px;
+  align-items:center;
+}
+
+.speaker{
+  height:110px;
+  border-radius:20px;
+  background:
+    radial-gradient(circle at 2px 2px,#00000055 20%,transparent 21%) 0 0/10px 10px,
+    linear-gradient(180deg,#5a3a1e,#3b2413);
+  border:3px solid #8b5a2b;
+}
+
+.mute{
+  font-size:48px;
+  width:240px;
+  height:140px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  border-radius:30px;
+  color:#fff;
+  cursor:pointer;
+}
+
+.mute.offstate{
+  background:linear-gradient(180deg,#ff4c4c,#b31f1f);
+}
+
+.mute.onstate{
+  background:linear-gradient(180deg,#39d98a,#0e8a4f);
+}
+
+.volume{
+  margin-top:46px;
+}
+
+.volume-header{
+  display:flex;
+  justify-content:space-between;
+  font-size:34px;
+  margin-bottom:22px;
+}
+
+input[type=range]{
+  width:100%;
+  height:40px;
+  -webkit-appearance:none;
+  appearance:none;
+  background:#3b2413;
+  border-radius:20px;
+  border:3px solid #8b5a2b;
+}
+
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:136px;
+  height:136px;
+  border-radius:50%;
+  background:linear-gradient(180deg,#ffd966,#b38f1d);
+  border:4px solid #2a160a;
+}
+
+audio{
+  display:none;
+}
+
+/* På tablets og større skærme beregner JavaScript præcis skala. */
+@media (max-width: 650px){
+  .radio-wrap{padding:8px;align-items:center;}
+  .radio{
+    width:100%;max-width:440px;
+    padding:clamp(12px,3.2vw,22px);
+    border-width:3px;border-radius:24px;
+    transform:none;
+    box-shadow:inset 0 0 0 2px #8b5a2b,0 10px 24px rgba(0,0,0,.5);
+  }
+  .radio::before,.radio::after{display:none;}
+  .display{
+    height:clamp(54px,12dvh,88px);
+    font-size:clamp(24px,7vw,38px);
+    padding:8px;margin-bottom:clamp(10px,2dvh,18px);
+    border-radius:14px;letter-spacing:1px;
+  }
+  .buttons{grid-template-columns:1fr 1fr;gap:clamp(8px,1.5dvh,14px);}
+  #btnP5{grid-column:1 / -1;}
+  button{font-size:clamp(21px,5.5vw,30px);padding:clamp(10px,2.4dvh,20px) 5px;border-radius:16px;}
+  .center-row{margin-top:clamp(10px,2dvh,18px);grid-template-columns:1fr 1.5fr 1fr;gap:8px;}
+  .speaker{height:clamp(55px,10dvh,86px);border-radius:12px;}
+  .mute{width:100%;height:clamp(55px,10dvh,86px);font-size:clamp(21px,5.5vw,30px);border-radius:16px;}
+  .volume{margin-top:clamp(12px,2.5dvh,24px);padding:0 5px 12px;}
+  .volume-header{font-size:clamp(18px,4.8vw,26px);margin-bottom:clamp(12px,2.5dvh,22px);}
+  input[type=range]{height:20px;touch-action:pan-x;}
+  input[type=range]::-webkit-slider-thumb{width:clamp(44px,12vw,68px);height:clamp(44px,12vw,68px);}
+  input[type=range]::-moz-range-thumb{width:52px;height:52px;border-radius:50%;background:#ffd966;border:3px solid #2a160a;}
+}
+@media (max-width:650px) and (max-height:610px){
+  .radio{padding:10px 14px;}
+  .display{height:46px;margin-bottom:7px;font-size:23px;}
+  button{padding:8px 3px;font-size:20px;}
+  .buttons{gap:6px;}
+  .center-row{margin-top:7px;}
+  .speaker,.mute{height:44px;}
+  .volume{margin-top:8px;padding-bottom:8px;}
+  .volume-header{margin-bottom:9px;font-size:18px;}
+}
+
+/* ========= NATVISNING 01:00–06:00 ========= */
+#nightScreen{
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(80,110,180,.18), transparent 35%),
+    linear-gradient(180deg,#071225,#0b1d3a 55%,#06101f);
+  color:#f3f6ff;
+  text-align:center;
+  padding:24px;
+}
+
+#nightScreen.show{
+  display:flex;
+}
+
+.night-content{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+}
+
+.night-moon{
+  font-size:110px;
+  line-height:1;
+  filter:drop-shadow(0 0 22px rgba(220,230,255,.25));
+}
+
+.night-title{
+  font-size:clamp(48px,8vw,92px);
+  font-weight:800;
+  letter-spacing:1px;
+}
+
+.night-clock{
+  margin-top:8px;
+  font-family:"Courier New",monospace;
+  font-size:clamp(42px,7vw,78px);
+  font-weight:700;
+  letter-spacing:3px;
+  color:#dbe7ff;
+}
+
+.night-hint{
+  margin-top:8px;
+  font-size:clamp(20px,3vw,34px);
+  color:#b9c8e8;
+}
+
+
+.buttons button{min-width:0;overflow-wrap:anywhere;padding-inline:8px;font-size:clamp(20px,4vw,40px)}.buttons button:last-child:nth-child(odd){grid-column:1/-1}.buttons:has(button:only-child){grid-template-columns:1fr}#admin{position:fixed;inset:0;z-index:100001;background:#24180f;color:white;overflow:auto;padding:20px;user-select:auto;-webkit-user-select:auto}#admin[hidden],#update[hidden]{display:none}#admin main{max-width:650px;margin:auto}#admin button,#update{font-size:17px;padding:12px;border-radius:10px}#admin input{font:inherit;user-select:auto;-webkit-user-select:auto;max-width:100%}#admin input[type=text],#admin input[type=url]{width:100%;padding:10px}#admin label{display:block;padding:10px 0}#admin .station{display:flex;align-items:center;gap:8px;border-bottom:1px solid #76583e}#admin .station label{flex:1}#update{position:fixed;top:4px;right:4px;z-index:100000}#nightScreen{cursor:default}.display{overflow-wrap:anywhere;font-size:clamp(22px,5vw,46px)}
+</style>
+<link rel="stylesheet" href="vh-theme.css"><style>#vhAdmin{z-index:100002}#admin{z-index:100003} body:has(#admin:not([hidden])) #vhAdmin{display:none} #update{right:80px}</style></head>
+
+<body>
+
+<div id="nightScreen" aria-live="polite">
+  <div class="night-content">
+    <div class="night-moon" aria-hidden="true">🌙</div>
+    <div class="night-title">Det er nat</div>
+    <div class="night-clock" id="nightClock">Kl. 01.00</div>
+  </div>
+</div>
+
+
+<div class="vh-heading"><h1>Radio</h1></div><button type="button" class="vh-logo" id="vhAdmin" aria-label="Administration: tre tryk"><img src="vh-logo.png" alt="VH"></button><div class="radio-wrap">
+  <div class="radio">
+
+    <div class="display off" id="display">KLAR</div>
+
+    <div class="buttons" id="channels"></div>
+
+    <div class="center-row">
+      <div class="speaker"></div>
+      <button class="mute offstate" id="btnMute">SLUK</button>
+      <div class="speaker"></div>
+    </div>
+
+    <div class="volume">
+      <div class="volume-header">
+        <span>Lydstyrke</span>
+        <span id="volText">60</span>
+      </div>
+      <input id="vol" type="range" min="0" max="100" value="60">
+    </div>
+
+    <audio id="audio" playsinline></audio>
+
+  </div>
+</div>
+
+<button id="update" hidden>Opdater app</button><section id="admin" hidden><main><h1>Administration</h1><p>Vælg kanaler og rækkefølge. Maks. 8 på forsiden.</p><div id="stationList"></div><h2>Tilføj egen kanal</h2><form id="custom"><input id="stationName" type="text" placeholder="Kanalnavn" required maxlength="40"><input id="stationUrl" type="url" placeholder="https://…" required><button>Tilføj</button></form><h2>Natfunktion</h2><label><input id="nightEnabled" type="checkbox"> Aktiv</label><label>Fra <input id="nightStart" type="time"></label><label>Til <input id="nightEnd" type="time"></label><p id="adminStatus" role="status"></p><button id="save">Gem og luk</button> <button id="cancel">Annuller</button><p>VH Radio 1.2.0</p></main></section><script>
+/* Tilpas den store radio efter BÅDE højde og bredde, også ved rotation. */
+function fitRadio(){
+  const radio = document.querySelector('.radio');
+  const wrap = document.querySelector('.radio-wrap');
+  if(!radio || !wrap) return;
+  if(window.matchMedia('(max-width: 650px)').matches){
+    radio.style.transform = 'none';
+    radio.style.width = '';
+    // Mobil-layout er selvstændigt; kun skaler ned ved meget lav skærmhøjde.
+    radio.style.setProperty('--unused','0');
+    const availableH = wrap.clientHeight - 16;
+    const availableW = wrap.clientWidth - 16;
+    const factor = Math.min(1, availableH / radio.offsetHeight, availableW / radio.offsetWidth);
+    radio.style.transform = `scale(${Math.max(.45,factor)})`;
+  } else {
+    radio.style.width = '1200px';
+    radio.style.transform = 'none';
+    const availableW = wrap.clientWidth - 24;
+    const availableH = wrap.clientHeight - 24;
+    const factor = Math.min(1, availableW / radio.offsetWidth, availableH / radio.offsetHeight);
+    radio.style.transform = `scale(${Math.max(.3,factor)})`;
+  }
+}
+window.addEventListener('resize', fitRadio);
+window.addEventListener('orientationchange', fitRadio);
+window.addEventListener('load', fitRadio);
+document.addEventListener('fullscreenchange', () => requestAnimationFrame(fitRadio));
+if(window.visualViewport) window.visualViewport.addEventListener('resize', fitRadio);
+requestAnimationFrame(fitRadio);
+
+/* ========= FULLSCREEN / KIOSK ========= */
+let isFullScreen = false;
+
+function goFullScreen(){
+  if(isFullScreen) return;
+
+  const el = document.documentElement;
+
+  if(el.requestFullscreen){
+    el.requestFullscreen().catch(() => {});
+  }else if(el.webkitRequestFullscreen){
+    el.webkitRequestFullscreen();
+  }
+
+}
+
+if(window.top===window.self) document.addEventListener("click", goFullScreen, { once:true });
+
+
+document.addEventListener("fullscreenchange", () => {
+  isFullScreen = !!document.fullscreenElement;
+});
+
+document.addEventListener("webkitfullscreenchange", () => {
+  isFullScreen = !!document.webkitFullscreenElement;
+});
+
+/* Bloker højreklik / lang menu */
+document.addEventListener("contextmenu", e => {
+  e.preventDefault();
+});
+
+/* Bloker drag */
+document.addEventListener("dragstart", e => {
+  e.preventDefault();
+});
+
+/* Bloker tekstmarkering */
+document.addEventListener("selectstart", e => {
+  if(!e.target.closest("#admin")) e.preventDefault();
+});
+
+/* ========= ZOOM LOCK ========= */
+document.addEventListener("gesturestart", e => {
+  e.preventDefault();
+});
+
+document.addEventListener("touchmove", e => {
+  if(e.touches.length > 1){
+    e.preventDefault();
+  }
+}, { passive:false });
+
+/* ========= RADIO ========= */
+const audio = document.getElementById("audio");
+const display = document.getElementById("display");
+const btnMute = document.getElementById("btnMute");
+const dr=n=>`https://live-icy.dr.dk/A/A${n}H.mp3`;
+const base=[['p1','DR P1',dr('03')],['p2','DR P2',dr('04')],['p5','DR P5 Nordjylland',dr('18')],['p3','DR P3',dr('05')],['p4','DR P4 Nordjylland',dr('10')],['p6','DR P6 Beat',dr('29')],['p8','DR P8 Jazz',dr('22')],['voice','The Voice','https://live-bauerdk.sharp-stream.com/thevoice_dk_mp3'],['nova','NOVA','https://live-bauerdk.sharp-stream.com/nova128.mp3'],['soft','Radio Soft','https://live-bauerdk.sharp-stream.com/soft_live.mp3'],['pop','POP FM','https://live-bauerdk.sharp-stream.com/popfm128.mp3'],['skala','Skala FM','https://netradio.skala.fm/ska8d']];
+const defaults={selected:['p1','p2','p5'],custom:[],night:true,start:'01:00',end:'06:00'};let cfg=structuredClone(defaults);try{cfg={...cfg,...JSON.parse(localStorage.getItem('aes-radio-settings-v1')||'{}')}}catch{}
+let draft, poweredOff=true,lastChannel=cfg.selected[0],active='',generation=0;const admin=document.querySelector('#admin');const by=id=>document.getElementById(id);const all=c=>[...base,...c.custom];
+function setDisplay(state,text){display.textContent=text;display.className='display '+state}
+function setActiveButton(ch){active=ch;document.querySelectorAll('#channels button').forEach(b=>b.classList.toggle('active',b.dataset.id===ch))}
+function stop(){generation++;audio.pause();audio.removeAttribute('src');audio.load();poweredOff=true;btnMute.textContent='TÆND';btnMute.className='mute onstate';setActiveButton('');setDisplay('poweroff','SLUKKET')}
+async function play(ch){if(isNightTime())return;const station=all(cfg).find(x=>x[0]===ch);if(!station)return;const token=++generation;lastChannel=ch;poweredOff=false;btnMute.textContent='SLUK';btnMute.className='mute offstate';audio.pause();audio.src=station[2];setActiveButton(ch);setDisplay('off','FORBINDER');try{await audio.play();if(token===generation)setDisplay('on',station[1])}catch{if(token===generation){stop();setDisplay('off','TRYK IGEN')}}}
+audio.addEventListener('error',()=>{if(!poweredOff){stop();setDisplay('off','INGEN FORBINDELSE')}});
+function render(){by('channels').replaceChildren();for(const id of cfg.selected){const st=all(cfg).find(x=>x[0]===id);if(!st)continue;const b=document.createElement('button');b.textContent=st[1];b.dataset.id=id;b.onclick=()=>play(id);by('channels').append(b)}setActiveButton(active);requestAnimationFrame(fitRadio)}
+btnMute.onclick=()=>poweredOff?play(lastChannel):stop();btnMute.textContent='TÆND';btnMute.className='mute onstate';
+function renderAdmin(){const list=by('stationList');list.replaceChildren();const stations=all(draft);const order=[...draft.selected,...stations.map(x=>x[0]).filter(id=>!draft.selected.includes(id))];for(const id of order){const st=stations.find(x=>x[0]===id);if(!st)continue;const row=document.createElement('div');row.className='station';const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=draft.selected.includes(id);label.append(check,document.createTextNode(' '+st[1]));check.onchange=()=>{if(check.checked&&draft.selected.length>=8){check.checked=false;by('adminStatus').textContent='Maks. 8 kanaler';return}draft.selected=check.checked?[...draft.selected,id]:draft.selected.filter(x=>x!==id);renderAdmin()};row.append(label);if(check.checked)for(const [symbol,delta] of [['↑',-1],['↓',1]]){const b=document.createElement('button');b.textContent=symbol;b.setAttribute('aria-label',delta<0?'Flyt op':'Flyt ned');b.onclick=()=>{const i=draft.selected.indexOf(id),j=i+delta;if(j>=0&&j<draft.selected.length){[draft.selected[i],draft.selected[j]]=[draft.selected[j],draft.selected[i]];renderAdmin()}};row.append(b)}if(id.startsWith('custom-')){const b=document.createElement('button');b.textContent='Slet';b.onclick=()=>{draft.custom=draft.custom.filter(x=>x[0]!==id);draft.selected=draft.selected.filter(x=>x!==id);renderAdmin()};row.append(b)}list.append(row)}}
+function openAdmin(){draft=structuredClone(cfg);by('nightEnabled').checked=draft.night;by('nightStart').value=draft.start;by('nightEnd').value=draft.end;by('adminStatus').textContent='';renderAdmin();admin.hidden=false}
+for(const target of [by('vhAdmin')]){let taps=0,last=0;target.onclick=()=>{const now=Date.now();taps=now-last>900?1:taps+1;last=now;if(taps===3){taps=0;openAdmin()}}}
+by('custom').onsubmit=e=>{e.preventDefault();const name=by('stationName').value.trim(),url=by('stationUrl').value.trim();if(!name||!url.startsWith('https://')){by('adminStatus').textContent='Brug en direkte HTTPS-stream';return}const id='custom-'+Date.now();draft.custom.push([id,name,url]);if(draft.selected.length<8)draft.selected.push(id);e.target.reset();renderAdmin()};
+by('cancel').onclick=()=>admin.hidden=true;by('save').onclick=()=>{if(!draft.selected.length){by('adminStatus').textContent='Vælg mindst én kanal';return}draft.night=by('nightEnabled').checked;draft.start=by('nightStart').value;draft.end=by('nightEnd').value;if(draft.night&&(!draft.start||!draft.end||draft.start===draft.end)){by('adminStatus').textContent='Vælg to forskellige tidspunkter';return}try{localStorage.setItem('aes-radio-settings-v1',JSON.stringify(draft))}catch{by('adminStatus').textContent='Kunne ikke gemme';return}cfg=draft;if(!cfg.selected.includes(lastChannel)){stop();lastChannel=cfg.selected[0]}admin.hidden=true;render();updateNightMode()};render();
+/* ========= VOLUME ========= */
+const vol = document.getElementById("vol");
+const volText = document.getElementById("volText");
+
+function applyVolumeFromSlider(value0to100){
+  const v = value0to100 / 100;
+  const boost = 1.35;
+  const shaped = Math.pow(v, 0.55);
+
+  audio.volume = Math.min(1, shaped * boost);
+}
+
+vol.oninput = e => {
+  const val = Number(e.target.value);
+  applyVolumeFromSlider(val);
+  volText.textContent = val;
+};
+
+// Phones use hardware volume if the browser does not support media volume.
+const phone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
+let supportsVolume = true;
+try { const previous = audio.volume; audio.volume = 0.37; supportsVolume = Math.abs(audio.volume - 0.37) < 0.01; audio.volume = previous; } catch { supportsVolume = false; }
+if (phone && (!supportsVolume || /iPhone|iPod/i.test(navigator.userAgent))) {
+  document.documentElement.classList.add('phone-no-volume');
+  requestAnimationFrame(fitRadio);
+} else {
+  applyVolumeFromSlider(Number(vol.value));
+}
+
+
+/* ========= NATVISNING 01:00–06:00 ========= */
+const nightScreen = document.getElementById("nightScreen");
+const nightClock = document.getElementById("nightClock");
+let nightModeActive = false;
+
+function isNightTime(date = new Date()){
+  if(!cfg.night)return false;const now=String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');return cfg.start<cfg.end?now>=cfg.start&&now<cfg.end:now>=cfg.start||now<cfg.end;
+}
+
+function updateNightMode(){
+  const now = new Date();
+  const shouldShowNight = isNightTime(now);
+
+  if(shouldShowNight){
+    nightClock.textContent =
+      "Kl. " +
+      String(now.getHours()).padStart(2, "0") +
+      "." +
+      String(now.getMinutes()).padStart(2, "0");
+
+    if(!nightModeActive){
+      // Stop radioen om natten, men start den ikke automatisk igen kl. 06.
+      stop();
+    }
+
+    nightScreen.classList.add("show");
+    nightModeActive = true;
+  }else{
+    nightScreen.classList.remove("show");
+    nightModeActive = false;
+  }
+}
+
+// Tjek straks ved opstart og derefter hvert 15. sekund,
+// så skiftet kl. 01.00 og 06.00 sker automatisk uden genstart.
+updateNightMode();
+setInterval(updateNightMode, 15000);
+
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{let applying=false;const apply=()=>{if(applying||!reg.waiting||!poweredOff||!admin.hidden||nightModeActive)return;applying=true;navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});reg.waiting.postMessage('SKIP_WAITING')};const check=()=>{by('update').hidden=!(reg.waiting&&poweredOff&&admin.hidden&&!nightModeActive);apply()};setInterval(check,1000);setInterval(()=>reg.update().catch(()=>{}),60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});by('update').onclick=apply;reg.update().catch(()=>{})}).catch(console.error)}
+</script>
+
+</body>
+</html>
