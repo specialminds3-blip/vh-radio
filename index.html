@@ -349,7 +349,7 @@ audio{
   </div>
 </div>
 
-<button id="update" hidden>Opdater app</button><section id="admin" hidden><main><h1>Administration</h1><p>Vælg kanaler og rækkefølge. Maks. 8 på forsiden.</p><div id="stationList"></div><h2>Tilføj egen kanal</h2><form id="custom"><input id="stationName" type="text" placeholder="Kanalnavn" required maxlength="40"><input id="stationUrl" type="url" placeholder="https://…" required><button>Tilføj</button></form><h2>Natfunktion</h2><label><input id="nightEnabled" type="checkbox"> Aktiv</label><label>Fra <input id="nightStart" type="time"></label><label>Til <input id="nightEnd" type="time"></label><p id="adminStatus" role="status"></p><button id="save">Gem og luk</button> <button id="cancel">Annuller</button><p>VH Radio 1.2.2</p></main></section><script>
+<button id="update" hidden>Opdater app</button><section id="admin" hidden><main><h1>Administration</h1><p>Vælg kanaler og rækkefølge. Maks. 8 på forsiden.</p><div id="stationList"></div><h2>Tilføj egen kanal</h2><form id="custom"><input id="stationName" type="text" placeholder="Kanalnavn" required maxlength="40"><input id="stationUrl" type="url" placeholder="https://…" required><button>Tilføj</button></form><h2>Natfunktion</h2><label><input id="nightEnabled" type="checkbox"> Aktiv</label><label>Fra <input id="nightStart" type="time"></label><label>Til <input id="nightEnd" type="time"></label><p id="adminStatus" role="status"></p><button id="save">Gem og luk</button> <button id="cancel">Annuller</button><p>VH Radio 1.2.3</p></main></section><script>
 /* Tilpas den store radio efter BÅDE højde og bredde, også ved rotation. */
 function fitRadio(){
   const radio = document.querySelector('.radio');
@@ -438,7 +438,7 @@ const audio = document.getElementById("audio");
 const display = document.getElementById("display");
 const btnMute = document.getElementById("btnMute");
 const dr=n=>`https://live-icy.dr.dk/A/A${n}H.mp3`;
-const base=[['p1','DR P1',dr('03')],['p2','DR P2',dr('04')],['p5','DR P5 Nordjylland',dr('18')],['p3','DR P3',dr('05')],['p4','DR P4 Nordjylland',dr('10')],['p6','DR P6 Beat',dr('29')],['p8','DR P8 Jazz',dr('22')],['voice','The Voice','https://live-bauerdk.sharp-stream.com/thevoice_dk_mp3'],['nova','NOVA','https://live-bauerdk.sharp-stream.com/nova128.mp3'],['soft','Radio Soft','https://live-bauerdk.sharp-stream.com/soft_live.mp3'],['pop','POP FM','https://live-bauerdk.sharp-stream.com/popfm128.mp3'],['skala','Skala FM','https://netradio.skala.fm/ska8d']];
+const base=[['p1','P1',dr('03')],['p2','P2',dr('04')],['p5','P5 Nordjylland',dr('18')],['p3','P3',dr('05')],['p4','P4 Nordjylland',dr('10')],['p6','P6 Beat',dr('29')],['p8','P8 Jazz',dr('22')],['voice','The Voice','https://live-bauerdk.sharp-stream.com/thevoice_dk_mp3'],['nova','NOVA','https://live-bauerdk.sharp-stream.com/nova128.mp3'],['soft','Radio Soft','https://live-bauerdk.sharp-stream.com/soft_live.mp3'],['pop','POP FM','https://live-bauerdk.sharp-stream.com/popfm128.mp3'],['skala','Skala FM','https://netradio.skala.fm/ska8d']];
 const defaults={selected:['p1','p2','p5'],custom:[],night:true,start:'01:00',end:'06:00'};let cfg=structuredClone(defaults);try{cfg={...cfg,...JSON.parse(localStorage.getItem('aes-radio-settings-v1')||'{}')}}catch{}
 let draft, poweredOff=true,lastChannel=cfg.selected[0],active='',generation=0;const admin=document.querySelector('#admin');const by=id=>document.getElementById(id);const all=c=>[...base,...c.custom];
 function setDisplay(state,text){display.textContent=text;display.className='display '+state}
