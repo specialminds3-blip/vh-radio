@@ -133,9 +133,48 @@ button:active{
   transform:scale(.98);
 }
 
-button.active{
-  background:linear-gradient(180deg,#ffd966,#b38f1d);
-  color:#120a05;
+#channels button.active,
+#channels button.reading-channel{
+  background:linear-gradient(180deg,#3bdb86,#138647);
+  border-color:#9cf4b9;
+  color:#071e11;
+  font-weight:700;
+  box-shadow:0 0 0 3px #8cf0ad;
+  animation:channelPulse 1.8s ease-in-out infinite;
+}
+#channels.reading-mode button.active:not(.reading-channel){
+  background:linear-gradient(180deg,#c77c3c,#8b5a2b);
+  border-color:#8b5a2b;
+  color:#f5efe6;
+  font-weight:400;
+  box-shadow:none;
+  animation:none;
+}
+@keyframes channelPulse{
+  0%,100%{box-shadow:0 0 0 2px #8cf0ad,0 0 8px #2ee57b55}
+  50%{box-shadow:0 0 0 4px #b6fbc9,0 0 22px 4px #2ee57baa}
+}
+#readChannels{
+  display:block;
+  width:100%;
+  margin-top:clamp(12px,2.4dvh,28px);
+  padding:clamp(10px,2dvh,24px) 8px;
+  font-size:clamp(22px,4.8vw,38px);
+  font-weight:700;
+  color:#fff;
+  background:linear-gradient(180deg,#287a53,#18563a);
+  border-color:#8bd5a6;
+}
+#readChannels[aria-pressed="true"]{
+  color:#071e11;
+  background:linear-gradient(180deg,#3bdb86,#138647);
+  animation:channelPulse 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion:reduce){
+  #channels button.active,#channels button.reading-channel,#readChannels[aria-pressed="true"]{animation:none}
+}
+@media (max-width:650px) and (max-height:610px){
+  #readChannels{margin-top:7px;padding:8px;font-size:20px}
 }
 
 .center-row{
@@ -344,12 +383,14 @@ audio{
       <input id="vol" type="range" min="0" max="100" value="60">
     </div>
 
+    <button id="readChannels" type="button" aria-pressed="false">🔊 Læs kanaler</button>
+
     <audio id="audio" playsinline></audio>
 
   </div>
 </div>
 
-<button id="update" hidden>Opdater app</button><section id="admin" hidden><main><h1>Administration</h1><p>Vælg kanaler og rækkefølge. Maks. 8 på forsiden.</p><div id="stationList"></div><h2>Tilføj egen kanal</h2><form id="custom"><input id="stationName" type="text" placeholder="Kanalnavn" required maxlength="40"><input id="stationUrl" type="url" placeholder="https://…" required><button>Tilføj</button></form><h2>Natfunktion</h2><label><input id="nightEnabled" type="checkbox"> Aktiv</label><label>Fra <input id="nightStart" type="time"></label><label>Til <input id="nightEnd" type="time"></label><p id="adminStatus" role="status"></p><button id="save">Gem og luk</button> <button id="cancel">Annuller</button><p>VH Radio 1.2.3</p></main></section><script>
+<button id="update" hidden>Opdater app</button><section id="admin" hidden><main><h1>Administration</h1><p>Vælg kanaler og rækkefølge. Maks. 8 på forsiden.</p><div id="stationList"></div><h2>Tilføj egen kanal</h2><form id="custom"><input id="stationName" type="text" placeholder="Kanalnavn" required maxlength="40"><input id="stationUrl" type="url" placeholder="https://…" required><button>Tilføj</button></form><h2>Natfunktion</h2><label><input id="nightEnabled" type="checkbox"> Aktiv</label><label>Fra <input id="nightStart" type="time"></label><label>Til <input id="nightEnd" type="time"></label><p id="adminStatus" role="status"></p><button id="save">Gem og luk</button> <button id="cancel">Annuller</button><p>VH Radio 1.2.4</p></main></section><script>
 /* Tilpas den store radio efter BÅDE højde og bredde, også ved rotation. */
 function fitRadio(){
   const radio = document.querySelector('.radio');
@@ -441,15 +482,156 @@ const dr=n=>`https://live-icy.dr.dk/A/A${n}H.mp3`;
 const base=[['p1','P1',dr('03')],['p2','P2',dr('04')],['p5','P5 Nordjylland',dr('18')],['p3','P3',dr('05')],['p4','P4 Nordjylland',dr('10')],['p6','P6 Beat',dr('29')],['p8','P8 Jazz',dr('22')],['voice','The Voice','https://live-bauerdk.sharp-stream.com/thevoice_dk_mp3'],['nova','NOVA','https://live-bauerdk.sharp-stream.com/nova128.mp3'],['soft','Radio Soft','https://live-bauerdk.sharp-stream.com/soft_live.mp3'],['pop','POP FM','https://live-bauerdk.sharp-stream.com/popfm128.mp3'],['skala','Skala FM','https://netradio.skala.fm/ska8d']];
 const defaults={selected:['p1','p2','p5'],custom:[],night:true,start:'01:00',end:'06:00'};let cfg=structuredClone(defaults);try{cfg={...cfg,...JSON.parse(localStorage.getItem('aes-radio-settings-v1')||'{}')}}catch{}
 let draft, poweredOff=true,lastChannel=cfg.selected[0],active='',generation=0;const admin=document.querySelector('#admin');const by=id=>document.getElementById(id);const all=c=>[...base,...c.custom];
+/* ========= OPLÆSNING AF VALGTE KANALER ========= */
+const readChannelsButton = by('readChannels');
+const radioSpeech = window.speechSynthesis;
+const radioFully = typeof fully !== 'undefined' && typeof fully.textToSpeech === 'function';
+const radioPortalFully = radioFully && window.parent !== window &&
+  new URLSearchParams(location.search).get('vhPortal') === '1';
+let channelReading = false, channelReadingSequence = 0, speechSequence = 0;
+let readingStationId = '', radioUtterance = null, radioSpeechId = null, speechTimer = null, nextChannelTimer = null;
+let speechStartedAt = 0, speechPending = false, previousMuted = false;
+
+function markReadingChannel(id){
+  readingStationId = id;
+  by('channels').classList.toggle('reading-mode', channelReading);
+  document.querySelectorAll('#channels button').forEach(button =>
+    button.classList.toggle('reading-channel', channelReading && button.dataset.id === id));
+}
+
+function cancelRadioSpeech(){
+  const id = radioSpeechId;
+  radioSpeechId = null;
+  radioUtterance = null;
+  speechPending = false;
+  try {
+    if(radioPortalFully && id){
+      window.parent.postMessage({type:'VH_TTS_STOP',id},location.origin);
+    }else if(radioFully && typeof fully.stopTextToSpeech === 'function'){
+      fully.stopTextToSpeech();
+    }else if(!radioFully && radioSpeech){
+      radioSpeech.cancel();
+    }
+  }catch(e){}
+}
+
+function endChannelReading(){
+  if(!channelReading)return;
+  channelReading = false;
+  channelReadingSequence++;
+  clearTimeout(speechTimer);
+  clearTimeout(nextChannelTimer);
+  cancelRadioSpeech();
+  audio.muted = previousMuted;
+  markReadingChannel('');
+  readChannelsButton.textContent = '🔊 Læs kanaler';
+  readChannelsButton.setAttribute('aria-pressed','false');
+}
+
+function startChannelReading(){
+  if(channelReading){endChannelReading();return}
+  if(isNightTime() || !admin.hidden)return;
+  const stations = cfg.selected.map(id => all(cfg).find(st => st[0]===id)).filter(Boolean);
+  if(!stations.length)return;
+  if(!radioFully && !radioSpeech){
+    readChannelsButton.textContent = 'Oplæsning er ikke tilgængelig';
+    return;
+  }
+  channelReading = true;
+  const sequence = ++channelReadingSequence;
+  previousMuted = audio.muted;
+  audio.muted = true;
+  readChannelsButton.textContent = '■ Stop oplæsning';
+  readChannelsButton.setAttribute('aria-pressed','true');
+
+  if(radioFully && !radioPortalFully && typeof fully.bind === 'function'){
+    try{
+      fully.bind('ttsUtteranceDone','window.vhFullySpeechDone();');
+      fully.bind('ttsUtteranceError','window.vhFullySpeechError();');
+    }catch(e){}
+  }
+
+  function next(index){
+    if(!channelReading || sequence!==channelReadingSequence)return;
+    if(index>=stations.length){endChannelReading();return}
+    const station = stations[index];
+    const text = station[1].replace(/^P(?=\d)/i, 'P ');
+    markReadingChannel(station[0]);
+    speechPending = true;
+    speechStartedAt = Date.now();
+    const id = 'radio-'+Date.now()+'-'+(++speechSequence);
+    radioSpeechId = id;
+
+    function completed(){
+      if(!channelReading || sequence!==channelReadingSequence || radioSpeechId!==id || !speechPending)return;
+      speechPending = false;
+      clearTimeout(speechTimer);
+      radioUtterance = null;
+      radioSpeechId = null;
+      const delay = Math.max(850, 3000-(Date.now()-speechStartedAt));
+      nextChannelTimer = setTimeout(()=>next(index+1),delay);
+    }
+    function failed(){
+      if(!channelReading || sequence!==channelReadingSequence || radioSpeechId!==id)return;
+      endChannelReading();
+      readChannelsButton.textContent = '🔊 Prøv oplæsning igen';
+    }
+
+    // Fully kan mangle et afslutningssignal. Vent da et forsigtigt anslået tidsrum.
+    const fallbackMs = Math.max(5200, text.length*260+2800);
+    speechTimer = setTimeout(()=>{
+      if(!channelReading || radioSpeechId!==id)return;
+      if(radioFully && !radioPortalFully){
+        completed();
+        try{if(typeof fully.stopTextToSpeech === 'function')fully.stopTextToSpeech()}catch(e){}
+      }else{
+        failed();
+      }
+    },fallbackMs);
+
+    if(radioPortalFully){
+      portalRadioComplete = completed;
+      portalRadioFailed = failed;
+      window.parent.postMessage({type:'VH_TTS_START',id,text},location.origin);
+    }else if(radioFully){
+      window.vhFullySpeechDone = completed;
+      window.vhFullySpeechError = failed;
+      try{fully.textToSpeech(text,'da_DK')}catch(e){failed()}
+    }else{
+      const utterance = new SpeechSynthesisUtterance(text);
+      radioUtterance = utterance;
+      utterance.lang = 'da-DK';
+      utterance.rate = .85;
+      const voice=radioSpeech.getVoices().find(v=>v.lang.toLowerCase().replace('_','-')==='da-dk') ||
+        radioSpeech.getVoices().find(v=>v.lang.toLowerCase().startsWith('da'));
+      if(voice)utterance.voice=voice;
+      utterance.onend = completed;
+      utterance.onerror = failed;
+      try{radioSpeech.speak(utterance)}catch(e){failed()}
+    }
+  }
+  next(0);
+}
+let portalRadioComplete = null, portalRadioFailed = null;
+window.addEventListener('message', e=>{
+  if(!radioPortalFully || e.origin!==location.origin || e.source!==window.parent ||
+     !channelReading || !speechPending || !radioSpeechId || e.data?.id!==radioSpeechId)return;
+  if(e.data.type==='VH_TTS_DONE')portalRadioComplete?.();
+  else if(e.data.type==='VH_TTS_ERROR')portalRadioFailed?.();
+});
+readChannelsButton.onclick = startChannelReading;
+window.addEventListener('pagehide',endChannelReading);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endChannelReading()});
+
 function setDisplay(state,text){display.textContent=text;display.className='display '+state}
 function setActiveButton(ch){active=ch;document.querySelectorAll('#channels button').forEach(b=>b.classList.toggle('active',b.dataset.id===ch))}
-function stop(){generation++;audio.pause();audio.removeAttribute('src');audio.load();poweredOff=true;btnMute.textContent='TÆND';btnMute.className='mute onstate';setActiveButton('');setDisplay('poweroff','SLUKKET')}
-async function play(ch){if(isNightTime())return;const station=all(cfg).find(x=>x[0]===ch);if(!station)return;const token=++generation;lastChannel=ch;poweredOff=false;btnMute.textContent='SLUK';btnMute.className='mute offstate';audio.pause();audio.src=station[2];setActiveButton(ch);setDisplay('off','FORBINDER');try{await audio.play();if(token===generation)setDisplay('on',station[1])}catch{if(token===generation){stop();setDisplay('off','TRYK IGEN')}}}
+function stop(){endChannelReading();generation++;audio.pause();audio.removeAttribute('src');audio.load();poweredOff=true;btnMute.textContent='TÆND';btnMute.className='mute onstate';setActiveButton('');setDisplay('poweroff','SLUKKET')}
+async function play(ch){endChannelReading();if(isNightTime())return;const station=all(cfg).find(x=>x[0]===ch);if(!station)return;const token=++generation;lastChannel=ch;poweredOff=false;btnMute.textContent='SLUK';btnMute.className='mute offstate';audio.pause();audio.src=station[2];setActiveButton(ch);setDisplay('off','FORBINDER');try{await audio.play();if(token===generation)setDisplay('on',station[1])}catch{if(token===generation){stop();setDisplay('off','TRYK IGEN')}}}
 audio.addEventListener('error',()=>{if(!poweredOff){stop();setDisplay('off','INGEN FORBINDELSE')}});
 function render(){by('channels').replaceChildren();for(const id of cfg.selected){const st=all(cfg).find(x=>x[0]===id);if(!st)continue;const b=document.createElement('button');b.textContent=st[1];b.dataset.id=id;b.onclick=()=>play(id);by('channels').append(b)}setActiveButton(active);requestAnimationFrame(fitRadio)}
 btnMute.onclick=()=>poweredOff?play(lastChannel):stop();btnMute.textContent='TÆND';btnMute.className='mute onstate';
 function renderAdmin(){const list=by('stationList');list.replaceChildren();const stations=all(draft);const order=[...draft.selected,...stations.map(x=>x[0]).filter(id=>!draft.selected.includes(id))];for(const id of order){const st=stations.find(x=>x[0]===id);if(!st)continue;const row=document.createElement('div');row.className='station';const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=draft.selected.includes(id);label.append(check,document.createTextNode(' '+st[1]));check.onchange=()=>{if(check.checked&&draft.selected.length>=8){check.checked=false;by('adminStatus').textContent='Maks. 8 kanaler';return}draft.selected=check.checked?[...draft.selected,id]:draft.selected.filter(x=>x!==id);renderAdmin()};row.append(label);if(check.checked)for(const [symbol,delta] of [['↑',-1],['↓',1]]){const b=document.createElement('button');b.textContent=symbol;b.setAttribute('aria-label',delta<0?'Flyt op':'Flyt ned');b.onclick=()=>{const i=draft.selected.indexOf(id),j=i+delta;if(j>=0&&j<draft.selected.length){[draft.selected[i],draft.selected[j]]=[draft.selected[j],draft.selected[i]];renderAdmin()}};row.append(b)}if(id.startsWith('custom-')){const b=document.createElement('button');b.textContent='Slet';b.onclick=()=>{draft.custom=draft.custom.filter(x=>x[0]!==id);draft.selected=draft.selected.filter(x=>x!==id);renderAdmin()};row.append(b)}list.append(row)}}
-function openAdmin(){draft=structuredClone(cfg);by('nightEnabled').checked=draft.night;by('nightStart').value=draft.start;by('nightEnd').value=draft.end;by('adminStatus').textContent='';renderAdmin();admin.hidden=false}
+function openAdmin(){endChannelReading();draft=structuredClone(cfg);by('nightEnabled').checked=draft.night;by('nightStart').value=draft.start;by('nightEnd').value=draft.end;by('adminStatus').textContent='';renderAdmin();admin.hidden=false}
 for(const target of [by('vhAdmin')]){let taps=0,last=0;target.onclick=()=>{const now=Date.now();taps=now-last>900?1:taps+1;last=now;if(taps===3){taps=0;openAdmin()}}}
 by('custom').onsubmit=e=>{e.preventDefault();const name=by('stationName').value.trim(),url=by('stationUrl').value.trim();if(!name||!url.startsWith('https://')){by('adminStatus').textContent='Brug en direkte HTTPS-stream';return}const id='custom-'+Date.now();draft.custom.push([id,name,url]);if(draft.selected.length<8)draft.selected.push(id);e.target.reset();renderAdmin()};
 by('cancel').onclick=()=>admin.hidden=true;by('save').onclick=()=>{if(!draft.selected.length){by('adminStatus').textContent='Vælg mindst én kanal';return}draft.night=by('nightEnabled').checked;draft.start=by('nightStart').value;draft.end=by('nightEnd').value;if(draft.night&&(!draft.start||!draft.end||draft.start===draft.end)){by('adminStatus').textContent='Vælg to forskellige tidspunkter';return}try{localStorage.setItem('aes-radio-settings-v1',JSON.stringify(draft))}catch{by('adminStatus').textContent='Kunne ikke gemme';return}cfg=draft;if(!cfg.selected.includes(lastChannel)){stop();lastChannel=cfg.selected[0]}admin.hidden=true;render();updateNightMode()};render();
@@ -522,7 +704,7 @@ updateNightMode();
 setInterval(updateNightMode, 15000);
 
 
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{let applying=false;const apply=()=>{if(applying||!reg.waiting||!poweredOff||!admin.hidden||nightModeActive)return;applying=true;navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});reg.waiting.postMessage('SKIP_WAITING')};const check=()=>{by('update').hidden=!(reg.waiting&&poweredOff&&admin.hidden&&!nightModeActive);apply()};setInterval(check,1000);setInterval(()=>reg.update().catch(()=>{}),60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});by('update').onclick=apply;reg.update().catch(()=>{})}).catch(console.error)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{let applying=false;const apply=()=>{if(applying||!reg.waiting||!poweredOff||!admin.hidden||nightModeActive||channelReading)return;applying=true;navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});reg.waiting.postMessage('SKIP_WAITING')};const check=()=>{by('update').hidden=!(reg.waiting&&poweredOff&&admin.hidden&&!nightModeActive&&!channelReading);apply()};setInterval(check,1000);setInterval(()=>reg.update().catch(()=>{}),60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});by('update').onclick=apply;reg.update().catch(()=>{})}).catch(console.error)}
 </script>
 
 </body>
